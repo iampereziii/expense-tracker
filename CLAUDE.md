@@ -2,13 +2,13 @@
 
 ## Purpose
 
-An **offline-first PWA** that replaces the household's Google Forms expense habit with effortless, sub-5-second logging that syncs across two devices into one shared budget. The entire design serves one goal: **make logging so fast and low-friction that the routine sticks.** If updating an expense isn't faster than the old Google Form, the project has failed — treat input speed as the primary feature, not a polish item.
+An **offline-first PWA** that replaces the household's Google Forms expense habit with effortless, sub-5-second logging of **cash spending** that syncs across two devices into one shared log. Bank and e-wallet spending is out of scope: it's visible in their own apps (ADR-0005). The entire design serves one goal: **make logging so fast and low-friction that the routine sticks.** If updating an expense isn't faster than the old Google Form, the project has failed — treat input speed as the primary feature, not a polish item.
 
 - **Client:** Personal (Perez–Domingo household — two users, equal access)
 - **Primary users:** Two non-technical household members, mobile-first, one-handed, on the go
-- **Core goal:** Log an expense in **≤5 seconds, one-handed, at 375px**, working fully offline, syncing to a shared budget when online
+- **Core goal:** Log a cash expense in **≤5 seconds, one-handed, at 375px**, working fully offline, syncing to the shared log when online
 
-> Architecture docs live in the **ais** repo: `c:/local-instance/ais/projects/expense-tracker/` (project-spec, scoping, discovery, ADR-0001 Firestore, ADR-0002 Anonymous Auth).
+> Architecture docs live in the **ais** repo: `c:/local-instance/ais/projects/expense-tracker/` (project-spec, scoping, discovery, ADR-0001 Firestore, ADR-0002 Anonymous Auth, ADR-0005 flat cash-expenses collection, feature-brief-cash-only-wallet-app).
 
 ---
 
@@ -31,32 +31,26 @@ An **offline-first PWA** that replaces the household's Google Forms expense habi
 ```
 src/
   app/
-    page.tsx              # "/"  — Fast Expense Input (the core loop)
-    periods/page.tsx      # declare a period: budget + income + balance review; awareness card
-    accounts/page.tsx     # accounts + live balances (add / rename / archive / edit balance)
-    savings/page.tsx      # virtual savings pots + manual transfers; derived "savings main"
+    page.tsx              # "/"  — Fast Expense Input (the core loop) + this month's cash spent
     categories/page.tsx   # category add / rename / archive
-    report/page.tsx       # F5 report: period picker, spend vs budget, category bars, itemized list
+    more/page.tsx         # links to secondary pages (categories)
+    report/page.tsx       # "Expenses" tab: this month's cash spent, category bars, itemized list
     layout.tsx            # AuthProvider + NavBar + SW registration + metadata
     globals.css
   components/
     input/                # CategoryChips
-    report/               # PeriodPicker, CategoryBreakdown, ExpenseList
+    report/               # CategoryBreakdown, ExpenseList
     ui/                   # Button, AmountField (primitives)
     providers/            # AuthProvider (anon sign-in + seed), RegisterSW
-    NavBar.tsx, SyncIndicator.tsx, AwarenessCard.tsx, SnapshotEditor.tsx
+    NavBar.tsx, SyncIndicator.tsx
   lib/
     firebase.ts           # app + Firestore (persistent cache) + auth; HOUSEHOLD_ID
     money.ts              # PHP format / parse / roundCentavos
-    awareness.ts          # period-over-period reconciliation math (pure)
-    savings.ts            # pot allocation + derived-balance math (pure)
+    report.ts             # rows, totals, category share, day groups, startOfMonth (pure)
     constants.ts          # seed categories (Food, Bills)
-  services/               # ALL Firestore access — expenses, periods, categories,
-                          #   accounts, balances (cutoff snapshots), savings (pots + ledger)
-  hooks/                  # useActivePeriod, useCategories, useExpenses, useAccounts,
-                          #   usePeriodBalances, useSavingsPots, useOnlineStatus, useQueryData
-  types/                  # Household, Category, Period, Expense, Account,
-                          #   BalanceSnapshot, SavingsPot, Allocation
+  services/               # ALL Firestore access — expenses (cashExpenses), categories, sync, write
+  hooks/                  # useCashExpenses, useCategories, useAllCategories, useOnlineStatus, useQueryData
+  types/                  # Household, Category, Expense, NewExpense
 public/  manifest.json, sw.js, icons/        firestore.rules        .env.example
 ```
 
@@ -77,14 +71,12 @@ public/  manifest.json, sw.js, icons/        firestore.rules        .env.example
 
 1. **Input speed is the product.** Before adding anything, ask whether it helps or hurts the ≤5-second one-handed log. The amount field is pre-focused on `/`; logging is a number + a chip tap + Save.
 2. **Offline persistence is the architecture — never weaken it.** Firestore is initialized once in `lib/firebase.ts` with a persistent multi-tab cache. All writes must succeed offline and reconcile on reconnect. No blocking network calls on the write path.
-3. **All data access goes through `services/`.** Pages/components never import Firestore directly — use `services/expenses.ts`, `periods.ts`, `categories.ts`, `accounts.ts`, `balances.ts`, `savings.ts`. The data model (and the `HOUSEHOLD_ID` scope) is enforced in one place.
+3. **All data access goes through `services/`.** Pages/components never import Firestore directly — use `services/expenses.ts` and `categories.ts`. The data model (and the `HOUSEHOLD_ID` scope) is enforced in one place.
 4. **Everything is household-scoped.** All reads/writes live under `households/{householdId}`. This is what lets real auth drop in later — don't write data outside a household.
-5. **Categories, accounts and pots archive, never delete.** Expenses reference categories by id, cutoff snapshots reference accounts by id, ledger entries reference pots by id; hard-deleting orphans history. "Remove" sets `archived: true`; hard delete only when nothing references it.
-6. **Exactly one open period.** Declaring a period closes the prior (sets `endDate`); expenses land against the newest open period. No period → prompt to declare before logging.
-7. **Totals are derived, never stored.** Expense totals, pot balances (summed from `allocations/`), and "savings main" (bank total − pots) are all computed at read time so they can't drift from the entries that produced them. Keep the math in `lib/awareness.ts` / `lib/savings.ts` as pure functions — that's where it's testable.
-8. **A cutoff snapshot is history.** `periods/{id}/balances/{accountId}` freezes name, type and balance at declaration. Only the newest period's snapshot is correctable; older ones are immutable, and live balance edits on `/accounts` must never rewrite a past snapshot.
-9. **Declaring a period is one batch.** The period doc, snapshot freeze, live-balance corrections, and pot allocations commit together in `declarePeriod` with a client-generated id — it must never land half-applied, and it must work offline.
-10. **For "what's current best practice" questions** (PWA tooling, Firestore APIs) — use WebSearch; don't rely on training-time knowledge.
+5. **Categories archive, never delete.** Expenses reference categories by id; hard-deleting orphans history. "Remove" sets `archived: true`; hard delete only when nothing references it.
+6. **Cash expenses need no period.** They live in the flat `households/{id}/cashExpenses` collection (ADR-0005); logging is never gated. `date` is set from the device clock so the month query matches offline logs. The old `periods/`, `accounts/`, `savingsPots/` and `allocations/` data is left untouched and unread.
+7. **Totals are derived, never stored.** The month total is computed at read time from the month's expenses, so it can't drift from the entries that produced them. Keep the math in `lib/report.ts` as pure functions — that's where it's testable.
+8. **For "what's current best practice" questions** (PWA tooling, Firestore APIs) — use WebSearch; don't rely on training-time knowledge.
 
 ---
 
@@ -92,5 +84,5 @@ public/  manifest.json, sw.js, icons/        firestore.rules        .env.example
 
 - **A backend/API layer** — there isn't one by design; the client SDK + Security Rules are the backend. No Next.js API routes without revisiting ADR-0001.
 - **Real auth / login UX** — deferred (ADR-0002). Anonymous Auth only for MVP.
-- **Out-of-scope features** — chart libraries (the report uses plain CSS bars), CSV/PDF export, multi-currency, recurring transactions, multi-household. Post-MVP; must not creep into the build.
+- **Out-of-scope features** — budgets, accounts, savings, cash-in or cash-on-hand tracking (retired by ADR-0005; revisit triggers live there), chart libraries (the Expenses view uses plain CSS bars), CSV/PDF export, multi-currency, recurring transactions, multi-household. Post-MVP; must not creep into the build.
 - **Credentials beyond the public Firebase config** — never commit `.env.local`.

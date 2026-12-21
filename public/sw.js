@@ -8,7 +8,7 @@
 // not — and that is exactly where the theme lives: `manifest.json` (theme_color)
 // and `/icons/*`. Without a bump, the two installed phones keep serving the old
 // ones from cache forever, because static assets below are cache-first.
-const CACHE = "et-shell-v2";
+const CACHE = "et-shell-v3";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

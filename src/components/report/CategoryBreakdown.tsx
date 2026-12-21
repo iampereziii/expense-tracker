@@ -7,7 +7,7 @@ import type { Category } from "@/types";
 
 /**
  * Spend per category as plain CSS bars — no chart library (feature brief Q3:
- * bars are a share of the period total, so together they make 100%). Each row
+ * bars are a share of the month total, so together they make 100%). Each row
  * doubles as the list filter: tap to narrow, tap again to clear.
  */
 export function CategoryBreakdown({
