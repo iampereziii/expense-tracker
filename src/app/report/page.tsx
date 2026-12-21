@@ -10,8 +10,10 @@ import { Card } from "@/components/ui/Card";
 import { SyncIndicator } from "@/components/SyncIndicator";
 import { CategoryBreakdown } from "@/components/report/CategoryBreakdown";
 import { ExpenseList } from "@/components/report/ExpenseList";
+import { MonthPicker } from "@/components/report/MonthPicker";
 import { formatPHP } from "@/lib/money";
 import {
+  addMonths,
   groupByDay,
   spendByCategory,
   startOfMonth,
@@ -22,27 +24,83 @@ import {
 import type { Category } from "@/types";
 
 /**
- * Spending view (cash-only brief, ADR-0005). One page: this month's cash spent →
- * spend by category (CSS bars, no chart library) → every cash expense grouped by
- * day, deletable. Tapping a category filters the list. Reads come from the
- * Firestore cache, so it works offline like the rest of the app.
+ * Spending view (cash-only brief, ADR-0005). One page: pick a month (current by
+ * default) → its cash spent → spend by category (CSS bars, no chart library) →
+ * every cash expense grouped by day, deletable. Tapping a category filters the
+ * list. Reads come from the Firestore cache, so it works offline like the rest
+ * of the app.
  */
 export default function ReportPage() {
   const { user, ready, configured } = useAuth();
   const enabled = ready && configured && !!user;
 
   const { categories } = useAllCategories(enabled);
-
-  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const monthStart = startOfMonth(new Date());
-  const { expenses, loading: expensesLoading } = useCashExpenses(enabled, monthStart);
-
   const categoriesById = useMemo(
     () => new Map<string, Category>(categories.map((c) => [c.id, c])),
     [categories],
   );
+
+  // null = follow the clock, so an app left open rolls into the new month by itself.
+  const [pickedMonth, setPickedMonth] = useState<Date | null>(null);
+  const currentMonth = startOfMonth(new Date());
+  const month = pickedMonth ?? currentMonth;
+  const isCurrentMonth = month.getTime() >= currentMonth.getTime();
+
+  function handleNext() {
+    const next = addMonths(month, 1);
+    setPickedMonth(next.getTime() >= currentMonth.getTime() ? null : next);
+  }
+
+  // The static export would otherwise bake the build's month into the page, so a
+  // later month would open on the wrong one and fail hydration.
+  if (!ready) {
+    return <p className="pt-16 text-center text-sm text-ink-muted">Loading…</p>;
+  }
+
+  return (
+    <section className="pt-6 pb-24">
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-lg font-semibold">Expenses</h1>
+        <SyncIndicator />
+      </div>
+
+      <MonthPicker
+        month={month}
+        onPrevious={() => setPickedMonth(addMonths(month, -1))}
+        onNext={handleNext}
+        nextDisabled={isCurrentMonth}
+      />
+
+      {/* Keyed by month: a listener keeps its old rows until new ones arrive, so
+          without a fresh mount one month's total could show under another's name. */}
+      <MonthSpending
+        key={month.getTime()}
+        enabled={enabled}
+        monthStart={month}
+        isCurrentMonth={isCurrentMonth}
+        categoriesById={categoriesById}
+      />
+    </section>
+  );
+}
+
+/** One month's total, category bars and list. */
+function MonthSpending({
+  enabled,
+  monthStart,
+  isCurrentMonth,
+  categoriesById,
+}: {
+  enabled: boolean;
+  monthStart: Date;
+  isCurrentMonth: boolean;
+  categoriesById: ReadonlyMap<string, Category>;
+}) {
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const { expenses, loading: expensesLoading } = useCashExpenses(enabled, monthStart);
+
   const rows = useMemo(() => expenses.map((e) => toReportRow(e)), [expenses]);
   const spent = sumRows(rows);
   const spend = useMemo(() => spendByCategory(rows), [rows]);
@@ -64,19 +122,19 @@ export default function ReportPage() {
   const filteredName = categoryFilter ? categoriesById.get(categoryFilter)?.name : null;
 
   return (
-    <section className="pt-6 pb-24">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold">Expenses</h1>
-        <SyncIndicator />
-      </div>
-
+    <>
       <Card tone="sunken" className="mt-3">
         <p className="text-xs uppercase tracking-wide text-ink-muted">
           Cash spent · {monthStart.toLocaleDateString(undefined, { month: "long" })}
         </p>
-        <p className="text-3xl font-bold tabular-nums">{formatPHP(spent)}</p>
+        <p className="text-3xl font-bold tabular-nums">
+          {/* Not ₱0.00 while a month loads: that would read as a real total. */}
+          {expensesLoading ? "…" : formatPHP(spent)}
+        </p>
         <p className="mt-1 text-xs text-ink-muted">
-          {rows.length} {rows.length === 1 ? "expense" : "expenses"}
+          {expensesLoading
+            ? "Loading"
+            : `${rows.length} ${rows.length === 1 ? "expense" : "expenses"}`}
         </p>
       </Card>
 
@@ -115,10 +173,16 @@ export default function ReportPage() {
       <div className="mt-2">
         {!expensesLoading && rows.length === 0 ? (
           <Card className="text-sm text-ink-muted">
-            No cash spent this month yet.{" "}
-            <Link href="/" className="font-medium text-brand">
-              Log an expense
-            </Link>
+            {isCurrentMonth ? (
+              <>
+                No cash spent this month yet.{" "}
+                <Link href="/" className="font-medium text-brand">
+                  Log an expense
+                </Link>
+              </>
+            ) : (
+              "No cash expenses logged this month."
+            )}
           </Card>
         ) : (
           <ExpenseList
@@ -128,6 +192,6 @@ export default function ReportPage() {
           />
         )}
       </div>
-    </section>
+    </>
   );
 }

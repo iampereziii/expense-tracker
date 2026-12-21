@@ -63,6 +63,11 @@ export function startOfMonth(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), 1);
 }
 
+/** The 1st of the month `delta` months from `d`'s month. `Date` rolls the year over itself. */
+export function addMonths(d: Date, delta: number): Date {
+  return new Date(d.getFullYear(), d.getMonth() + delta, 1);
+}
+
 /** Local-calendar day key, e.g. "2026-10-11". Local, not UTC — a 23:30 expense stays on its day. */
 export function dayKey(d: Date): string {
   const mm = String(d.getMonth() + 1).padStart(2, "0");
