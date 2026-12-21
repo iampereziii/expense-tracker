@@ -1,6 +1,6 @@
 # Expense Tracker
 
-Offline-first PWA for a two-person household to log expenses in **under 5 seconds, one-handed, on mobile** — replacing a Google Forms flow. Two devices share one budget via Firestore; spending tracks against user-declared budget periods.
+Offline-first PWA for a two-person household to log expenses in **under 5 seconds, one-handed, on mobile** — replacing a Google Forms flow. Two devices share one cash-spending log via Firestore. It logs **cash spending only**: bank and e-wallet spending is visible in their own apps (ADR-0005). The budget, accounts and savings version is tagged `v-full-final`.
 
 > Architecture & decisions live in the **ais** repo: `c:/local-instance/ais/projects/expense-tracker/`
 > (project-spec, scoping, discovery, ADR-0001 Firestore, ADR-0002 Anonymous Auth).
@@ -47,12 +47,12 @@ Deleting the Firestore database is **permanent** — there is no backup or undo.
 1. Recreate the **`(default)`** database in the same project (the client SDK targets `(default)` only; a named database will silently never connect).
 2. Redeploy `firestore.rules` — a fresh database does not keep the old rules.
 3. **Clear site data (IndexedDB) on every device** that used the app, then reload. The offline cache holds a full copy of the old data and can replay stale writes into the new database. This also resets the anonymous uid; the app signs in again silently.
-4. No code or `.env.local` changes needed. Categories re-seed on first load; re-add accounts and declare a new period before logging.
+4. No code or `.env.local` changes needed. Categories re-seed on first load; logging works straight away.
 
 
 
-- **Built:** foundation, **fast input loop** (F1), offline persistence (F2), budget periods (F3), categories (F4).
-- **Parked:** the **report** (F5) — `src/app/report/page.tsx` is a stub; charting library still undecided (ais project-spec Gap #5).
+- **Built:** foundation, **fast input loop** (F1), offline persistence (F2), categories (F4), and the month **Expenses** view (`/report`).
+- **Retired** (cash-only rewrite, ADR-0005): budget periods, accounts, savings. Their old Firestore data is left untouched.
 - **TODO before shipping:** real PWA icons in `public/icons/` (see that folder's README).
 
 ## Status

@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { Timestamp } from "firebase/firestore";
 import {
-  budgetStatus,
   dayKey,
   groupByDay,
   spendByCategory,
@@ -112,20 +111,6 @@ describe("groupByDay", () => {
     ];
     const ids = groupByDay(rows).flatMap((g) => g.rows.map((r) => r.id));
     expect(ids.sort()).toEqual(["a", "b", "c"]);
-  });
-});
-
-describe("budgetStatus", () => {
-  it("reports remaining when under budget", () => {
-    expect(budgetStatus(7_500, 10_000)).toEqual({ remaining: 2_500, over: 0 });
-  });
-
-  it("reports the over amount when spent exceeds budget", () => {
-    expect(budgetStatus(10_250.5, 10_000)).toEqual({ remaining: 0, over: 250.5 });
-  });
-
-  it("is neither under nor over at exactly the budget", () => {
-    expect(budgetStatus(10_000, 10_000)).toEqual({ remaining: 0, over: 0 });
   });
 });
 

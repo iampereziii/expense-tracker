@@ -30,7 +30,7 @@ export function toReportRow(expense: Expense, now: Date = new Date()): ReportRow
   };
 }
 
-/** Period total, rounded to whole centavos. */
+/** Total of the rows, rounded to whole centavos. */
 export function sumRows(rows: ReadonlyArray<Pick<ReportRow, "amount">>): number {
   return roundCentavos(rows.reduce((sum, r) => sum + r.amount, 0));
 }
@@ -38,7 +38,7 @@ export function sumRows(rows: ReadonlyArray<Pick<ReportRow, "amount">>): number 
 export interface CategorySpend {
   categoryId: string;
   total: number;
-  /** 0–1 share of the period total (bars sum to 100%). 0 when nothing was spent. */
+  /** 0–1 share of the overall total (bars sum to 100%). 0 when nothing was spent. */
   share: number;
 }
 
@@ -48,11 +48,11 @@ export function spendByCategory(rows: ReadonlyArray<ReportRow>): CategorySpend[]
   for (const r of rows) {
     byCategory.set(r.categoryId, (byCategory.get(r.categoryId) ?? 0) + r.amount);
   }
-  const periodTotal = sumRows(rows);
+  const overallTotal = sumRows(rows);
   return [...byCategory.entries()]
     .map(([categoryId, sum]) => {
       const total = roundCentavos(sum);
-      return { categoryId, total, share: periodTotal > 0 ? total / periodTotal : 0 };
+      return { categoryId, total, share: overallTotal > 0 ? total / overallTotal : 0 };
     })
     .filter((c) => c.total > 0)
     .sort((a, b) => b.total - a.total);
@@ -93,16 +93,4 @@ export function groupByDay(rows: ReadonlyArray<ReportRow>): DayGroup[] {
       return { key, date: sorted[0]!.when, total: sumRows(sorted), rows: sorted };
     })
     .sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));
-}
-
-export interface BudgetStatus {
-  /** budget − spent, never negative. */
-  remaining: number;
-  /** spent − budget when over, else 0. */
-  over: number;
-}
-
-export function budgetStatus(spent: number, budget: number): BudgetStatus {
-  const diff = roundCentavos(budget - spent);
-  return diff >= 0 ? { remaining: diff, over: 0 } : { remaining: 0, over: -diff };
 }

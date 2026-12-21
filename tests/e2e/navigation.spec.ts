@@ -27,12 +27,4 @@ test.describe("three-tab navigation", () => {
     await expect(page.getByRole("heading", { name: "Expenses" })).toBeVisible();
     await expect(page.getByText(/^Cash spent · /)).toBeVisible();
   });
-
-  test("Money tab switches between Accounts and Savings", async ({ page }) => {
-    await page.goto("/accounts");
-    await page.getByRole("link", { name: "Savings" }).first().click();
-    await expect(page).toHaveURL(/\/savings/);
-    await page.getByRole("link", { name: "Accounts" }).first().click();
-    await expect(page).toHaveURL(/\/accounts/);
-  });
 });

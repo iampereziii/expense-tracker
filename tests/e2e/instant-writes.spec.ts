@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { firebaseSkipReason, hasFirebaseEnv } from "./_env";
 
 /**
- * Category / account / pot writes must not wait on the server. Before this was
+ * Category writes must not wait on the server. Before this was
  * fixed the pages awaited addDoc, which only resolves on a server ack — so
  * offline the input never cleared and the Add button stayed disabled, even
  * though the new row was already in the local cache.
@@ -37,13 +37,4 @@ test.describe("instant writes", () => {
     await context.setOffline(false);
   });
 
-  test("adding an account offline clears the input at once", async ({ page, context }) => {
-    await page.goto("/accounts/");
-    await context.setOffline(true);
-    const input = page.getByPlaceholder("Account name");
-    await input.fill(`Test ${Date.now()}`);
-    await page.getByRole("button", { name: "Add account" }).click();
-    await expect(input).toHaveValue("", { timeout: 1_000 });
-    await context.setOffline(false);
-  });
 });

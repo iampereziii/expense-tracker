@@ -39,12 +39,8 @@ test.describe("manual sync control", () => {
     await context.setOffline(false);
   });
 
-  test("pill appears on Periods, Accounts, and Savings headers", async ({ page }) => {
-    for (const path of ["/periods", "/accounts", "/savings"]) {
-      await page.goto(path);
-      await expect(
-        page.getByRole("button", { name: /Synced|Offline/ }),
-      ).toBeVisible();
-    }
+  test("pill appears on the Expenses header", async ({ page }) => {
+    await page.goto("/report");
+    await expect(page.getByRole("button", { name: /Synced|Offline/ })).toBeVisible();
   });
 });

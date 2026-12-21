@@ -7,9 +7,9 @@
  * specs execute wherever a seeded test household is configured, and announce why
  * they were skipped where one isn't, instead of silently passing forever.
  *
- * To run them: point `.env.local` at a **test** Firebase project with a seeded
- * open period, then `npm run test:e2e`. Never point them at the household's live
- * project — the cutoff spec mutates period history.
+ * To run them: point `.env.local` at a **test** Firebase project with seeded
+ * categories, then `npm run test:e2e`. Never point them at the household's live
+ * project — the specs log and delete expenses.
  */
 const REQUIRED = [
   "NEXT_PUBLIC_FIREBASE_API_KEY",

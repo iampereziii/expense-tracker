@@ -15,13 +15,10 @@ import { test, expect } from "@playwright/test";
  */
 const AA_TARGET_MIN_PX = 24;
 
-/** All navigable routes — used for horizontal-scroll regression. Includes deep-linked
- *  pages (/savings, /categories) that aren't nav targets but must not scroll. */
+/** All navigable routes — used for horizontal-scroll regression. Includes the
+ *  deep-linked /categories page, which isn't a nav target but must not scroll. */
 const ROUTES = [
   "/",
-  "/periods",
-  "/accounts",
-  "/savings",
   "/categories",
   "/report",
   "/more",
