@@ -34,19 +34,19 @@ src/
     page.tsx              # "/"  — Fast Expense Input (the core loop) + this month's cash spent
     categories/page.tsx   # category add / rename / archive
     more/page.tsx         # links to secondary pages (categories)
-    report/page.tsx       # "Expenses" tab: this month's cash spent, category bars, itemized list
+    report/page.tsx       # "Expenses" tab: month picker, that month's cash spent, category bars, itemized list
     layout.tsx            # AuthProvider + NavBar + SW registration + metadata
     globals.css
   components/
     input/                # CategoryChips
-    report/               # CategoryBreakdown, ExpenseList
+    report/               # CategoryBreakdown, ExpenseList, MonthPicker
     ui/                   # Button, AmountField (primitives)
     providers/            # AuthProvider (anon sign-in + seed), RegisterSW
     NavBar.tsx, SyncIndicator.tsx
   lib/
     firebase.ts           # app + Firestore (persistent cache) + auth; HOUSEHOLD_ID
     money.ts              # PHP format / parse / roundCentavos
-    report.ts             # rows, totals, category share, day groups, startOfMonth (pure)
+    report.ts             # rows, totals, category share, day groups, startOfMonth / addMonths (pure)
     constants.ts          # seed categories (Food, Bills)
   services/               # ALL Firestore access — expenses (cashExpenses), categories, sync, write
   hooks/                  # useCashExpenses, useCategories, useAllCategories, useOnlineStatus, useQueryData

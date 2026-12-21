@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { Timestamp } from "firebase/firestore";
 import {
+  addMonths,
   dayKey,
   groupByDay,
   spendByCategory,
@@ -126,5 +127,21 @@ describe("startOfMonth", () => {
 
   it("rolls back to the 1st across a year boundary", () => {
     expect(startOfMonth(new Date(2027, 0, 1, 0, 5))).toEqual(new Date(2027, 0, 1));
+  });
+});
+
+describe("addMonths", () => {
+  it("steps to the 1st of the month before or after", () => {
+    expect(addMonths(new Date(2026, 10, 1), -1)).toEqual(new Date(2026, 9, 1));
+    expect(addMonths(new Date(2026, 10, 1), 1)).toEqual(new Date(2026, 11, 1));
+  });
+
+  it("crosses a year boundary both ways", () => {
+    expect(addMonths(new Date(2027, 0, 1), -1)).toEqual(new Date(2026, 11, 1));
+    expect(addMonths(new Date(2026, 11, 1), 1)).toEqual(new Date(2027, 0, 1));
+  });
+
+  it("never skips a short month when starting from the 31st", () => {
+    expect(addMonths(new Date(2027, 0, 31), 1)).toEqual(new Date(2027, 1, 1));
   });
 });

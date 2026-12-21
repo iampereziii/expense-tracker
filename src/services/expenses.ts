@@ -23,11 +23,12 @@ function cashExpensesCol(): CollectionReference {
   return collection(getDb(), "households", HOUSEHOLD_ID, "cashExpenses");
 }
 
-/** Cash expenses dated on or after `from`, newest first. Range and order on one field need no composite index. */
-export function cashExpensesSinceQuery(from: Date): Query {
+/** Cash expenses dated from `from` up to, not including, `to`, newest first. Range and order on one field need no composite index. */
+export function cashExpensesBetweenQuery(from: Date, to: Date): Query {
   return query(
     cashExpensesCol(),
     where("date", ">=", Timestamp.fromDate(from)),
+    where("date", "<", Timestamp.fromDate(to)),
     orderBy("date", "desc"),
   );
 }
