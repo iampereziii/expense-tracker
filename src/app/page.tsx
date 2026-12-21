@@ -1,20 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { useActivePeriod } from "@/hooks/useActivePeriod";
 import { useCategories } from "@/hooks/useCategories";
-import { useExpenses } from "@/hooks/useExpenses";
-import { usePeriods } from "@/hooks/usePeriods";
-import { useEffectiveBudget } from "@/hooks/useEffectiveBudget";
+import { useCashExpenses } from "@/hooks/useCashExpenses";
 import { CategoryChips } from "@/components/input/CategoryChips";
 import { Button } from "@/components/ui/Button";
 import { SyncIndicator } from "@/components/SyncIndicator";
-import { addExpense, deleteExpense } from "@/services/expenses";
+import { addCashExpense, deleteCashExpense } from "@/services/expenses";
 import { formatPHP, parseAmount, sanitizeAmountInput } from "@/lib/money";
 import { EXPENSE_NOTE_MAX_LENGTH, normalizeNote } from "@/lib/note";
-import { describeCarry } from "@/lib/budget";
+import { startOfMonth } from "@/lib/report";
 
 interface LastLogged {
   id: string;
@@ -29,12 +25,10 @@ export default function InputPage() {
   // otherwise Firestore rules reject the read with a permissions error.
   const enabled = ready && configured && !!user;
 
-  const { period, loading: periodLoading } = useActivePeriod(enabled);
   const { categories } = useCategories(enabled);
-  const { total } = useExpenses(period?.id ?? null);
-  // Carry-over from the previous period, if this one opted in (lib/budget.ts).
-  const { periods } = usePeriods(enabled);
-  const budget = useEffectiveBudget(periods, period?.id ?? null);
+  // Cash spent this month (ADR-0005): no period, so logging is never gated.
+  const monthStart = startOfMonth(new Date());
+  const { total } = useCashExpenses(enabled, monthStart);
 
   const [amountRaw, setAmountRaw] = useState("");
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -67,8 +61,7 @@ export default function InputPage() {
   }, [categories, categoryId]);
 
   const amount = parseAmount(amountRaw);
-  const remaining = period ? budget.total - total : 0;
-  const canSave = enabled && !!period && !!categoryId && amount > 0;
+  const canSave = enabled && !!categoryId && amount > 0;
 
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -80,9 +73,9 @@ export default function InputPage() {
    * while offline. Never make this async.
    */
   function handleSave() {
-    if (!canSave || !period || !categoryId) return;
+    if (!canSave || !categoryId) return;
     setSaveError(null);
-    const id = addExpense(period.id, { amount, categoryId, note }, () =>
+    const id = addCashExpense({ amount, categoryId, note }, () =>
       setSaveError("Couldn't sync that one — check Categories and try again."),
     );
     const categoryName = categories.find((c) => c.id === categoryId)?.name ?? "";
@@ -108,8 +101,8 @@ export default function InputPage() {
 
   /** Fire-and-forget like the save — never awaited (Global Constraints). */
   function handleUndo() {
-    if (!lastLogged || !period) return;
-    deleteExpense(period.id, lastLogged.id);
+    if (!lastLogged) return;
+    deleteCashExpense(lastLogged.id);
     setLastLogged(null);
   }
 
@@ -141,26 +134,9 @@ export default function InputPage() {
     );
   }
 
-  if (!ready || periodLoading) {
+  if (!ready) {
     return <p className="pt-16 text-center text-sm text-ink-muted">Loading…</p>;
   }
-
-  if (!period) {
-    return (
-      <section className="pt-16 text-center">
-        <h1 className="text-lg font-semibold">No budget period yet</h1>
-        <p className="mt-2 text-sm text-ink-muted">
-          Start a period when income lands — then every expense counts against it.
-        </p>
-        <Link href="/periods" className="mt-6 inline-block">
-          <Button>Declare a period</Button>
-        </Link>
-      </section>
-    );
-  }
-
-  const spentFraction =
-    budget.total > 0 ? Math.min(total / budget.total, 1) : total > 0 ? 1 : 0;
 
   return (
     // Exactly the space above the nav (`--app-h`, globals.css), not `min-h-[100dvh]`:
@@ -168,44 +144,18 @@ export default function InputPage() {
     // screen, parking Save under the fixed nav behind a scroll. Fixed height keeps
     // Save pinned just above the nav. `dvh`, not `vh`, per ADR-0003.
     <section className="flex h-[var(--app-h)] flex-col pt-4">
-      {/* Standing — total + remaining, visible the moment you save (Rule, F1 story 2). */}
+      {/* Standing: this month's cash spent, visible the moment you save. */}
       <header className="flex items-center justify-between">
         <div>
-          <p className="text-xs uppercase tracking-wide text-ink-muted">Remaining</p>
-          <p
-            className={`text-2xl font-bold ${remaining < 0 ? "text-danger-fg" : "text-ink"}`}
-          >
-            {formatPHP(remaining)}
+          <p className="text-xs uppercase tracking-wide text-ink-muted">
+            Cash spent · {monthStart.toLocaleDateString(undefined, { month: "long" })}
+          </p>
+          <p data-testid="month-total" className="text-2xl font-bold text-ink">
+            {formatPHP(total)}
           </p>
         </div>
-        <div className="text-right">
-          <SyncIndicator />
-          <p className="mt-1 text-xs text-ink-muted">
-            Spent {formatPHP(total)} of {formatPHP(budget.total)}
-          </p>
-          {budget.carried !== 0 ? (
-            <p data-testid="carried" className="text-xs text-ink-muted">
-              {describeCarry(budget.carried, formatPHP)}
-            </p>
-          ) : null}
-        </div>
+        <SyncIndicator />
       </header>
-
-      {/* Spent-of-budget at a glance — width animates, motion-reduce kills it. */}
-      <div
-        data-testid="budget-progress"
-        className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-sunken"
-        role="progressbar"
-        aria-label="Budget used"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(spentFraction * 100)}
-      >
-        <div
-          className="h-full rounded-full bg-brand transition-[width] duration-200 motion-reduce:transition-none"
-          style={{ width: `${spentFraction * 100}%` }}
-        />
-      </div>
 
       {/* Last-logged row — appears after every save so the user can undo instantly. */}
       {lastLogged ? (

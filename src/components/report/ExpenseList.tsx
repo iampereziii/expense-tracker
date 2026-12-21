@@ -18,9 +18,8 @@ function dayLabel(group: DayGroup, now: Date): string {
 }
 
 /**
- * Every logged expense, grouped by day with a subtotal per day. `onDelete` is
- * passed only for the open period — closed periods stay read-only so their
- * cutoff reconciliation can't shift after the fact (feature brief Q5).
+ * Every logged expense, grouped by day with a subtotal per day. Rows show a
+ * delete button only when `onDelete` is passed.
  */
 export function ExpenseList({
   groups,

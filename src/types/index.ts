@@ -105,7 +105,10 @@ export interface Allocation {
   createdBy?: string | null;
 }
 
-/** households/{householdId}/periods/{periodId}/expenses/{expenseId} */
+/**
+ * households/{householdId}/cashExpenses/{expenseId} (ADR-0005), and the retired
+ * households/{householdId}/periods/{periodId}/expenses/{expenseId}, which /periods still reads.
+ */
 export interface Expense {
   id: string;
   /** Defaults to today; editable. */
