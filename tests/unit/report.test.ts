@@ -5,6 +5,7 @@ import {
   dayKey,
   groupByDay,
   spendByCategory,
+  startOfMonth,
   sumRows,
   toReportRow,
   type ReportRow,
@@ -125,5 +126,20 @@ describe("budgetStatus", () => {
 
   it("is neither under nor over at exactly the budget", () => {
     expect(budgetStatus(10_000, 10_000)).toEqual({ remaining: 0, over: 0 });
+  });
+});
+
+describe("startOfMonth", () => {
+  it("is local midnight on the 1st, so the whole first day counts toward the month", () => {
+    expect(startOfMonth(new Date(2026, 11, 21, 16, 45))).toEqual(new Date(2026, 11, 1));
+  });
+
+  it("keeps a late-night expense on the 1st in its own month", () => {
+    const lateOnFirst = new Date(2026, 11, 1, 23, 30);
+    expect(lateOnFirst.getTime()).toBeGreaterThanOrEqual(startOfMonth(lateOnFirst).getTime());
+  });
+
+  it("rolls back to the 1st across a year boundary", () => {
+    expect(startOfMonth(new Date(2027, 0, 1, 0, 5))).toEqual(new Date(2027, 0, 1));
   });
 });

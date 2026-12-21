@@ -41,7 +41,7 @@ test.describe("fast expense input", () => {
 
   test("the running total reflects the log without a reload", async ({ page }) => {
     await page.goto("/");
-    const spent = page.getByText(/^Spent /);
+    const spent = page.getByTestId("month-total");
     const before = await spent.textContent();
 
     await page.keyboard.type("75");
@@ -109,8 +109,10 @@ test.describe("fast expense input", () => {
     expect(saveBox!.y + saveBox!.height).toBeLessThanOrEqual(navBox!.y);
   });
 
-  test("shows budget progress under the header", async ({ page }) => {
+  test("shows this month's cash spent in the header, with no budget period", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByTestId("budget-progress")).toBeVisible();
+    await expect(page.getByText(/^Cash spent · /)).toBeVisible();
+    await expect(page.getByTestId("month-total")).toBeVisible();
+    await expect(page.getByText("No budget period yet")).toHaveCount(0);
   });
 });

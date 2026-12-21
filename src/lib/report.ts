@@ -58,6 +58,11 @@ export function spendByCategory(rows: ReadonlyArray<ReportRow>): CategorySpend[]
     .sort((a, b) => b.total - a.total);
 }
 
+/** Local midnight on the 1st of `d`'s month: the start of the spending view's window. */
+export function startOfMonth(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), 1);
+}
+
 /** Local-calendar day key, e.g. "2026-10-11". Local, not UTC — a 23:30 expense stays on its day. */
 export function dayKey(d: Date): string {
   const mm = String(d.getMonth() + 1).padStart(2, "0");

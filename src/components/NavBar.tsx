@@ -34,31 +34,8 @@ const TABS: readonly Tab[] = [
     ),
   },
   {
-    href: "/periods",
-    label: "Budget",
-    isActive: (p) => p.startsWith("/periods"),
-    icon: (
-      <svg {...ICON_PROPS} aria-hidden>
-        <rect x="3" y="4" width="18" height="18" rx="2" />
-        <path d="M16 2v4M8 2v4M3 10h18" />
-      </svg>
-    ),
-  },
-  {
-    href: "/accounts",
-    label: "Money",
-    isActive: (p) => p.startsWith("/accounts") || p.startsWith("/savings"),
-    icon: (
-      <svg {...ICON_PROPS} aria-hidden>
-        <path d="M19 7V5H5a2 2 0 0 1 0-4h14v4" />
-        <path d="M3 3v16a2 2 0 0 0 2 2h16V7H5" />
-        <path d="M16 13h2" />
-      </svg>
-    ),
-  },
-  {
     href: "/report",
-    label: "Report",
+    label: "Expenses",
     isActive: (p) => p.startsWith("/report"),
     icon: (
       <svg {...ICON_PROPS} aria-hidden>
@@ -81,11 +58,11 @@ const TABS: readonly Tab[] = [
   },
 ];
 
-/** Fixed bottom nav — 5 tabs, icon + 11px label, soft pill behind the active icon. */
+/** Fixed bottom nav: 3 tabs, icon + 11px label, soft pill behind the active icon. */
 export function NavBar() {
   const pathname = usePathname();
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-10 grid h-[calc(var(--nav-h)+env(safe-area-inset-bottom))] grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
+    <nav className="fixed inset-x-0 bottom-0 z-10 grid h-[calc(var(--nav-h)+env(safe-area-inset-bottom))] grid-cols-3 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
 
       {TABS.map((t) => {
         const active = t.isActive(pathname);

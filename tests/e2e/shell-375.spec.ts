@@ -27,8 +27,8 @@ const ROUTES = [
   "/more",
 ] as const;
 
-/** Number of anchors rendered in the bottom nav (Log / Budget / Money / Report / More). */
-const NAV_TAB_COUNT = 5;
+/** Number of anchors rendered in the bottom nav (Log / Expenses / More). */
+const NAV_TAB_COUNT = 3;
 
 test.describe("app shell at the specified breakpoint", () => {
   test("every rendered input and select computes to 16px or more (no iOS focus-zoom)", async ({ page }) => {
